@@ -1090,6 +1090,15 @@ def split_name_pair(original, translated):
     return pairs
 
 
+def glossary_within_limit(glossary, max_chars):
+    if max_chars is None:
+        return glossary
+    if sum(len(term) + len(target) for term, target in glossary.items()) > max_chars:
+        log(f"glossary exceeds {max_chars} chars, ignored")
+        return {}
+    return glossary
+
+
 def build_glossary_from_markdown(content):
     glossary = {}
     for original, translated in parse_glossary_table(extract_markdown_section(content, GLOSSARY_HEADING)):
@@ -1242,6 +1251,7 @@ def main():
     parser.add_argument("--scene-change-ms", type=int, default=SCENE_CHANGE_MS)
     parser.add_argument("--keep-sdh", action="store_true")
     parser.add_argument("--case-sensitive-glossary", action="store_true")
+    parser.add_argument("--glossary-max-chars", type=int, default=None)
     args = parser.parse_args()
 
     ISOLATED_MERGE_MAX_WORDS = args.isolated_merge_max_words
@@ -1255,7 +1265,7 @@ def main():
     raw, detected_encoding, has_bom = decode_srt_bytes(raw_bytes)
     source_format = {"encoding": detected_encoding, "bom": has_bom, "newline": detect_newline_style(raw)}
     log(f"input decoded as {detected_encoding}{' with BOM' if has_bom else ''}, newline style: {source_format['newline']}")
-    glossary = build_glossary_from_markdown(open(args.glossary, encoding="utf-8").read()) if args.glossary else {}
+    glossary = glossary_within_limit(build_glossary_from_markdown(open(args.glossary, encoding="utf-8").read()), args.glossary_max_chars) if args.glossary else {}
 
     result = extract(raw, glossary, strip_sdh_enabled=not args.keep_sdh, source_lang=args.source_lang)
     result["source_format"] = source_format
